@@ -103,8 +103,26 @@ class CompleteRegistrationFinisher extends AbstractFinisher implements LoggerAwa
                     'email' => $confirmationRequest->getEmail(),
                 ]);
 
+                // $values only holds what ConfirmationRequestFinisher stored on
+                // the *initial* submit. Any field the user filled in on a step
+                // after the double opt-in (a second form page rendered by
+                // confirmAction) never reaches the ConfirmationRequest, so a
+                // listener that builds records from the registration - e.g. a
+                // company profile from company/city/address/zip - would see
+                // those keys missing. Hand the listener the complete picture:
+                // the live form values, with the stored payload winning wherever
+                // it actually carries a value. That keeps the argon2 password
+                // hash and any pre-parameterized field (plan) intact, since the
+                // post-confirmation step re-submits neither.
                 $this->eventDispatcher->dispatch(
-                    new AfterRegistrationCompletionEvent($row, $values, $settings)
+                    new AfterRegistrationCompletionEvent(
+                        $row,
+                        array_merge(
+                            $this->finisherContext->getFormValues(),
+                            array_filter($values, static fn($v) => $v !== '' && $v !== null)
+                        ),
+                        $settings
+                    )
                 );
             }
         }

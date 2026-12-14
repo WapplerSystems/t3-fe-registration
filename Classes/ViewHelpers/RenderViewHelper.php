@@ -160,6 +160,19 @@ final class RenderViewHelper extends AbstractViewHelper
                         // Not a password hash — fall through and seed it.
                     }
                 }
+                // Seed, never overwrite. This also runs on the submit of the
+                // confirmation step, after bind() has taken over the submitted
+                // values: the stored payload carries an empty entry for every
+                // element of the form, including those that only appear on the
+                // confirmation step (e.g. a plan select). Overwriting would
+                // replace the user's choice with that empty string.
+                $current = $form->getFormState()->getFormValue((string)$fieldIdentifier);
+                if ($current !== null && $current !== '') {
+                    continue;
+                }
+                if ($value === null || $value === '') {
+                    continue;
+                }
                 $form->getFormState()->setFormValue($fieldIdentifier, $value);
             }
         }

@@ -1,0 +1,5 @@
+"fe_users"
+,"uid","pid","username","email","password","disable","deleted","tstamp","crdate"
+,1,10,"alice","alice@example.com","stored-hash-alice",0,0,1700000000,1700000000
+,2,20,"bob","bob@example.com","stored-hash-bob",0,0,1700000000,1700000000
+,3,10,"carol","carol@example.com","stored-hash-carol",1,0,1700000000,1700000000

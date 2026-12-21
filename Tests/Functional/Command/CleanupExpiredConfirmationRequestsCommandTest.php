@@ -15,6 +15,8 @@ class CleanupExpiredConfirmationRequestsCommandTest extends FunctionalTestCase
 {
     private const TABLE = 'tx_feregistration_domain_model_confirmationrequest';
 
+    protected array $coreExtensionsToLoad = ['dashboard', 'form'];
+
     protected array $testExtensionsToLoad = [
         'wapplersystems/form_extended',
         'wapplersystems/fe-registration',

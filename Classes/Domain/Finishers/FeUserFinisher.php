@@ -4,8 +4,11 @@ namespace WapplerSystems\FeRegistration\Domain\Finishers;
 
 use Psr\Log\LoggerAwareInterface;
 use Psr\Log\LoggerAwareTrait;
+use Doctrine\DBAL\ParameterType;
+use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Crypto\PasswordHashing\PasswordHashFactory;
 use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\Database\Query\Restriction\DeletedRestriction;
 use TYPO3\CMS\Core\EventDispatcher\EventDispatcher;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Extbase\Domain\Model\FileReference;
@@ -69,57 +72,103 @@ class FeUserFinisher extends \TYPO3\CMS\Form\Domain\Finishers\SaveToDatabaseFini
         $event = $eventDispatcher->dispatch($event);
         $databaseData = $event->getDatabaseData();
 
-        if ($databaseData['uid'] ?? false) {
-            // Update existing record
-            $whereClause = ['uid' => (int)$databaseData['uid']];
+        // `uid` must never select the record to write: it can come from the
+        // backend-configurable `mapping` option or from a FeUserDatabaseDataEvent
+        // listener. Which row gets written is decided solely by the lookup below.
+        unset($databaseData['uid']);
 
-            $this->databaseConnection->update(
-                $table,
-                $databaseData,
-                $whereClause
-            );
+        $storagePid = (int)$databaseData['pid'];
+        $username = (string)($databaseData['username'] ?? '');
+        $existingUser = $username !== '' ? $this->findExistingUser($username, $storagePid) : false;
 
-        } else {
-            // Insert new record
+        if ($existingUser !== false) {
+            $existingUid = (int)$existingUser['uid'];
 
-            // check if user with same username or email already exists
-            $existingUser = $this->databaseConnection->select(
-                ['uid'],
-                $table,
-                [
-                    'username' => $databaseData['username'],
-                ]
-            )->fetchAssociative();
-            if ($existingUser) {
-                // user already exists → update by the existing uid instead of inserting
-                $databaseData['uid'] = (int)$existingUser['uid'];
+            // An existing account is only updated for its owner, i.e. when the
+            // logged-in frontend user is that very record.
+            if ($existingUid > 0 && $this->getLoggedInFrontendUserId() === $existingUid) {
                 $this->databaseConnection->update(
                     $table,
                     $databaseData,
-                    ['uid' => $databaseData['uid']]
+                    ['uid' => $existingUid]
                 );
-
+                $databaseData['uid'] = $existingUid;
                 $this->finisherContext->getFormRuntime()->getFormDefinition()->setRenderingOption('user', $databaseData);
                 return;
             }
 
-            $databaseData['crdate'] = time();
-            try {
-                $this->databaseConnection->insert($table, $databaseData);
-                $databaseData['uid'] = (int)$this->databaseConnection->lastInsertId($table);
-            } catch (\Exception $e) {
-                $this->logger?->error('Failed to create fe_user', [
-                    'username' => $databaseData['username'] ?? '',
-                    'exception' => $e->getMessage(),
-                ]);
-                throw $e;
-            }
+            // Same as DatabaseService::createFeUser(): leave the existing account
+            // untouched and do not create a second one with the same username.
+            $this->logger?->warning(
+                'FeUser finisher did not write: an account with the submitted username already exists and does not belong to the current frontend user.',
+                [
+                    'existingUid' => $existingUid,
+                    'pid' => $storagePid,
+                    'form' => $this->finisherContext->getFormRuntime()->getFormDefinition()->getIdentifier(),
+                ]
+            );
+            // Expose only what the submitter entered — never the stored row.
+            $this->finisherContext->getFormRuntime()->getFormDefinition()->setRenderingOption(
+                'user',
+                ['username' => $username]
+            );
+            return;
+        }
 
+        $databaseData['crdate'] = time();
+        try {
+            $this->databaseConnection->insert($table, $databaseData);
+            $databaseData['uid'] = (int)$this->databaseConnection->lastInsertId($table);
+        } catch (\Exception $e) {
+            $this->logger?->error('Failed to create fe_user', [
+                'username' => $databaseData['username'] ?? '',
+                'exception' => $e->getMessage(),
+            ]);
+            throw $e;
         }
 
         $this->finisherContext->getFormRuntime()->getFormDefinition()->setRenderingOption('user', $databaseData);
     }
 
+
+    /**
+     * Look up an account with this username in the finisher's storage folder —
+     * the same folder a new record would be inserted into.
+     *
+     * Disabled, hidden and time-restricted accounts still occupy the username
+     * (e.g. accounts waiting for approval); soft-deleted ones do not.
+     *
+     * @return array{uid: int|string}|false
+     */
+    protected function findExistingUser(string $username, int $pid): array|false
+    {
+        $queryBuilder = GeneralUtility::makeInstance(ConnectionPool::class)->getQueryBuilderForTable('fe_users');
+        $queryBuilder->getRestrictions()
+            ->removeAll()
+            ->add(GeneralUtility::makeInstance(DeletedRestriction::class));
+        return $queryBuilder
+            ->select('uid')
+            ->from('fe_users')
+            ->where(
+                $queryBuilder->expr()->eq('username', $queryBuilder->createNamedParameter($username)),
+                $queryBuilder->expr()->eq('pid', $queryBuilder->createNamedParameter($pid, ParameterType::INTEGER))
+            )
+            ->setMaxResults(1)
+            ->executeQuery()
+            ->fetchAssociative();
+    }
+
+    /**
+     * uid of the logged-in frontend user, 0 if nobody is logged in.
+     */
+    protected function getLoggedInFrontendUserId(): int
+    {
+        $context = GeneralUtility::makeInstance(Context::class);
+        if (!(bool)$context->getPropertyFromAspect('frontend.user', 'isLoggedIn', false)) {
+            return 0;
+        }
+        return (int)$context->getPropertyFromAspect('frontend.user', 'id', 0);
+    }
 
     /**
      * Prepare data for saving to database

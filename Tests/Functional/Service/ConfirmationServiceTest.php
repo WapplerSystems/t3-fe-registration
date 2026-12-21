@@ -11,6 +11,8 @@ use WapplerSystems\FeRegistration\Service\ConfirmationService;
 
 class ConfirmationServiceTest extends FunctionalTestCase
 {
+    protected array $coreExtensionsToLoad = ['dashboard', 'form'];
+
     protected array $testExtensionsToLoad = [
         'wapplersystems/fe-registration',
     ];

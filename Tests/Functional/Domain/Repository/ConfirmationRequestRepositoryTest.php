@@ -11,6 +11,8 @@ use WapplerSystems\FeRegistration\Domain\Repository\ConfirmationRequestRepositor
 
 class ConfirmationRequestRepositoryTest extends FunctionalTestCase
 {
+    protected array $coreExtensionsToLoad = ['dashboard', 'form'];
+
     protected array $testExtensionsToLoad = [
         'wapplersystems/fe-registration',
     ];

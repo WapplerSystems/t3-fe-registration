@@ -1,3 +1,6 @@
-
-
 .idea/
+/.Build/
+/.cache/
+/.phpunit.cache/
+/composer.lock
+/var/

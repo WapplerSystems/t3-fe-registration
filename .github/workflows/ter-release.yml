@@ -22,10 +22,14 @@ jobs:
     steps:
       - name: Get the version
         id: get_version
-        run: echo "VERSION=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+        env:
+          VERSION: ${{ inputs.version || github.ref_name }}
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "not a version: $VERSION" >&2; exit 1; fi
+          echo "VERSION=${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.3'
           extensions: intl, mbstring, xml, soap, zip, curl
@@ -34,4 +38,6 @@ jobs:
         run: composer global require typo3/tailor:^2.0 --prefer-dist --no-progress
 
       - name: Upload EXT:${{ env.TYPO3_EXTENSION_KEY }} as ${{ steps.get_version.outputs.VERSION }} to TER
-        run: php ~/.composer/vendor/bin/tailor ter:publish ${{ steps.get_version.outputs.VERSION }} --artefact=${{ env.REPOSITORY_URL }}/archive/${{ steps.get_version.outputs.VERSION }}.zip --comment="New release of version ${{ steps.get_version.outputs.VERSION }} - see details, changelog and documentation on ${{ env.REPOSITORY_URL }}"
+        env:
+          VERSION: ${{ steps.get_version.outputs.VERSION }}
+        run: php ~/.composer/vendor/bin/tailor ter:publish "${VERSION}" --artefact="${REPOSITORY_URL}/archive/${VERSION}.zip" --comment="New release of version ${VERSION} - see details, changelog and documentation on ${REPOSITORY_URL}"

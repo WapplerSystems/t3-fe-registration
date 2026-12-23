@@ -121,6 +121,9 @@
             <trans-unit id="flexform.notificationEmails.emailAddressConfirmed.emailAddresses">
                 <source>Email addresses to which a notification for confirmed email address is sent</source>
             </trans-unit>
+            <trans-unit id="tx_feregistration_domain_model_emailaddress">
+                <source>Notification email address</source>
+            </trans-unit>
             <trans-unit id="tx_feregistration_domain_model_sender.name">
                 <source>Name</source>
             </trans-unit>

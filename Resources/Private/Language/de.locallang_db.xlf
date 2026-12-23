@@ -35,6 +35,18 @@
                 <source>Pick the form field that provides the email address (used as the DOI recipient). Options are populated from the selected form.</source>
                 <target state="final">Wähle das Formularfeld, das die E-Mail-Adresse liefert (Empfänger für die Double-Opt-In-Mail). Die Auswahl wird aus der gewählten Form befüllt.</target>
             </trans-unit>
+            <trans-unit id="tx_feregistration_domain_model_emailaddress" approved="yes">
+                <source>Notification email address</source>
+                <target state="final">Benachrichtigungs-E-Mail-Adresse</target>
+            </trans-unit>
+            <trans-unit id="tx_feregistration_domain_model_sender.name" approved="yes">
+                <source>Name</source>
+                <target state="final">Name</target>
+            </trans-unit>
+            <trans-unit id="tx_feregistration_domain_model_sender.email" approved="yes">
+                <source>Email</source>
+                <target state="final">E-Mail-Adresse</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

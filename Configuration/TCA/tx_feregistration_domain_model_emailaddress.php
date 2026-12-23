@@ -14,7 +14,9 @@ return [
         ],
         'searchFields' => 'name,email',
         'hideTable' => true,
-        //'iconfile' => 'EXT:myext/Resources/Public/Icons/tx_myext_contacts.svg',
+        'typeicon_classes' => [
+            'default' => 'actions-envelope',
+        ],
     ],
     'columns' => [
         'hidden' => [

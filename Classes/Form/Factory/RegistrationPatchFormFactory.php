@@ -6,6 +6,9 @@ namespace WapplerSystems\FeRegistration\Form\Factory;
 
 use Psr\Http\Message\ServerRequestInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autoconfigure;
+use TYPO3\CMS\Core\Localization\LanguageServiceFactory;
+use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Extbase\Mvc\Web\Routing\UriBuilder;
 use TYPO3\CMS\Form\Domain\Factory\ArrayFormFactory;
 use TYPO3\CMS\Form\Domain\Model\FormDefinition;
@@ -22,6 +25,9 @@ class RegistrationPatchFormFactory extends ArrayFormFactory
     protected array $preDefinedValues;
 
     protected ?ConfirmationRequest $confirmationRequest = null;
+
+    /** Set while building a form without double opt-in: addExistingAccountValidator() covers the username then. */
+    private bool $directRegistration = false;
 
     public function setSettings(array $settings): void
     {
@@ -59,6 +65,7 @@ class RegistrationPatchFormFactory extends ArrayFormFactory
         ?ServerRequestInterface $request = null
     ): FormDefinition {
 
+        $configuration = $this->translateLabels($configuration, $request);
         $allRenderables = $this->getRenderables($configuration['renderables']);
 
         $newConfiguration = $configuration;
@@ -74,6 +81,14 @@ class RegistrationPatchFormFactory extends ArrayFormFactory
         // explicit signal instead. Fall back to the legacy lookup for any
         // callers that build configurations without setting controllerAction.
         $controllerAction = $configuration['renderingOptions']['controllerAction'] ?? null;
+
+        // Registration without double opt-in (plugin setting doubleOptIn off): one submit of newAction creates the
+        // account. All pages are shown, the EmailConfirmation marker between them is dropped, bot protection and
+        // the finishers stay as the controller passed them.
+        if ($controllerAction === 'new' && (int)($this->settings['doubleOptIn'] ?? 1) === 0) {
+            return $this->buildDirectRegistration($newConfiguration, $prototypeName, $request);
+        }
+
         if ($controllerAction === 'new') {
             $preConfirmation = true;
         } elseif ($controllerAction === 'confirm') {
@@ -197,6 +212,65 @@ class RegistrationPatchFormFactory extends ArrayFormFactory
     }
 
 
+    /**
+     * Every string value starting with "LLL:" (labels, button texts, element properties) is translated for the
+     * language of the request, so one form definition serves every site language. Plain texts stay as they are.
+     */
+    private function translateLabels(array $configuration, ?ServerRequestInterface $request): array
+    {
+        $language = $request?->getAttribute('language');
+        $languageServiceFactory = GeneralUtility::makeInstance(LanguageServiceFactory::class);
+        $languageService = $language instanceof SiteLanguage
+            ? $languageServiceFactory->createFromSiteLanguage($language)
+            : $languageServiceFactory->create('default');
+        array_walk_recursive($configuration, static function (mixed &$value) use ($languageService): void {
+            if (is_string($value) && str_starts_with($value, 'LLL:')) {
+                $value = $languageService->sL($value) ?: $value;
+            }
+        });
+        return $configuration;
+    }
+
+    private function buildDirectRegistration(
+        array $configuration,
+        ?string $prototypeName,
+        ?ServerRequestInterface $request
+    ): FormDefinition {
+        $configuration['renderables'] = array_values(array_filter(
+            $configuration['renderables'] ?? [],
+            static fn(array $page): bool => ($page['type'] ?? '') !== 'EmailConfirmation'
+        ));
+
+        // Without a confirmation mail there is no quiet way to turn away an address that already has an account,
+        // so the form says so (like every shop does); the account itself is never touched.
+        $this->directRegistration = true;
+        $this->addExistingAccountValidator($configuration);
+        $this->patchFieldConfigurations($configuration, $request);
+        $configuration['renderingOptions']['directRegistration'] = true;
+
+        return parent::build($configuration, $prototypeName, $request);
+    }
+
+    private function addExistingAccountValidator(array &$fieldConfig): void
+    {
+        if (!is_array($fieldConfig['renderables'] ?? null)) {
+            return;
+        }
+        // by reference over the real array: `?? []` in the foreach would hand over a copy
+        foreach ($fieldConfig['renderables'] as &$renderable) {
+            if (($renderable['identifier'] ?? '') === ($this->settings['identifierFieldName'] ?? null)) {
+                $renderable['validators'][] = [
+                    'identifier' => 'FeUser',
+                    'options' => [
+                        'pid' => $this->settings['feUserStoragePid'] ?? '',
+                    ],
+                ];
+            }
+            $this->addExistingAccountValidator($renderable);
+        }
+        unset($renderable);
+    }
+
     private function patchFieldConfigurations(array &$fieldConfig, ?ServerRequestInterface $request = null) : void
     {
         if (!isset($fieldConfig['renderables']) || !is_array($fieldConfig['renderables'])) {
@@ -215,7 +289,8 @@ class RegistrationPatchFormFactory extends ArrayFormFactory
             // are off by default: a known address now gets the same confirmation view and
             // an "you already have an account" mail. Projects that prefer the immediate
             // on-screen feedback can opt back in with settings.revealExistingAccounts = 1.
-            if ($renderable['identifier'] === $this->settings['identifierFieldName']
+            if (!$this->directRegistration
+                && $renderable['identifier'] === $this->settings['identifierFieldName']
                 && (int)($this->settings['revealExistingAccounts'] ?? 0) === 1
             ) {
                 $renderable['validators'][] = [

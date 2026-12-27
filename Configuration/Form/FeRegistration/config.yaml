@@ -6,6 +6,7 @@ imports:
   - { resource: "EXT:fe_registration/Configuration/Yaml/Finishers/ConfirmationRequest.yaml" }
   - { resource: "EXT:fe_registration/Configuration/Yaml/Finishers/ConfirmationEmail.yaml" }
   - { resource: "EXT:fe_registration/Configuration/Yaml/Finishers/CompleteRegistration.yaml" }
+  - { resource: "EXT:fe_registration/Configuration/Yaml/Finishers/RegisterFeUser.yaml" }
   - { resource: "EXT:fe_registration/Configuration/Yaml/Finishers/FeUser.yaml" }
   - { resource: "EXT:fe_registration/Configuration/Yaml/Finishers/ChangePassword.yaml" }
   - { resource: "EXT:fe_registration/Configuration/Yaml/Finishers/DeleteAccount.yaml" }

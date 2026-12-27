@@ -157,6 +157,33 @@
                             <default>0</default>
                         </config>
                     </settings.feUserMustConfirmed>
+
+                    <settings.doubleOptIn>
+                        <label>
+                            LLL:EXT:fe_registration/Resources/Private/Language/locallang_db.xlf:flexform.doubleOptIn
+                        </label>
+                        <description>
+                            LLL:EXT:fe_registration/Resources/Private/Language/locallang_db.xlf:flexform.doubleOptIn.description
+                        </description>
+                        <onChange>reload</onChange>
+                        <config>
+                            <type>check</type>
+                            <renderType>checkboxToggle</renderType>
+                            <default>1</default>
+                        </config>
+                    </settings.doubleOptIn>
+
+                    <settings.loginAfterRegistration>
+                        <label>
+                            LLL:EXT:fe_registration/Resources/Private/Language/locallang_db.xlf:flexform.loginAfterRegistration
+                        </label>
+                        <displayCond>FIELD:settings.doubleOptIn:=:0</displayCond>
+                        <config>
+                            <type>check</type>
+                            <renderType>checkboxToggle</renderType>
+                            <default>1</default>
+                        </config>
+                    </settings.loginAfterRegistration>
                 </el>
             </ROOT>
         </sDEF>

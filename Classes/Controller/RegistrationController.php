@@ -66,6 +66,9 @@ class RegistrationController extends ActionController
                 message: 'No email field name set.',
             );
         }
+        if ((int)($this->settings['doubleOptIn'] ?? 1) === 0) {
+            return $this->renderDirectRegistration();
+        }
         if (($this->settings['confirmationEmail']['senderEmailAddress'] ?? '') === '') {
             return $this->renderErrorMessage(
                 message: 'No sender email address set.',
@@ -150,6 +153,64 @@ class RegistrationController extends ActionController
         return $this->htmlResponse();
     }
 
+
+    /**
+     * Registration without double opt-in: the submit creates the account straight away (RegisterFeUser finisher),
+     * logs the visitor in unless the account waits for approval or loginAfterRegistration is off, and forwards to
+     * settings.forward, without one to the success view. No confirmation request, no confirmation mail.
+     */
+    private function renderDirectRegistration(): ResponseInterface
+    {
+        if (($this->settings['feUserStoragePid'] ?? '') === '') {
+            return $this->renderErrorMessage(
+                message: 'No storage of user records set.',
+            );
+        }
+        if (($this->settings['usergroups'] ?? '') === '') {
+            return $this->renderErrorMessage(
+                message: 'No usergroup set.',
+            );
+        }
+
+        $forwardPage = (int)($this->settings['forward'] ?? 0);
+        $mustBeApproved = (int)($this->settings['feUserMustConfirmed'] ?? 0) === 1;
+        $redirectUri = $forwardPage > 0 && !$mustBeApproved
+            ? $this->uriBuilder->reset()->setTargetPageUid($forwardPage)->setCreateAbsoluteUri(true)->build()
+            : $this->uriBuilder->reset()->uriFor('success');
+
+        $overrideConfiguration = [
+            'finishers' => [
+                'RegisterFeUser' => [
+                    'identifier' => 'RegisterFeUser',
+                    'options' => [
+                        'settings' => $this->settings,
+                    ],
+                ],
+                'RedirectToUri' => [
+                    'identifier' => 'RedirectToUri',
+                    'options' => [
+                        'uri' => $redirectUri,
+                    ],
+                ],
+            ],
+            'renderingOptions' => [
+                'controllerAction' => 'new',
+            ],
+        ];
+
+        $factory = GeneralUtility::makeInstance(RegistrationPatchFormFactory::class);
+        $factory->setSettings($this->settings);
+        $factory->setUriBuilder($this->uriBuilder);
+        $factory->setPreDefinedValues([]);
+
+        $this->view->assignMultiple([
+            'settings' => $this->settings,
+            'overrideConfiguration' => $overrideConfiguration,
+            'factory' => $factory,
+        ]);
+
+        return $this->htmlResponse();
+    }
 
     public function renderErrorMessage(?string $message = null, ?string $title = null): ResponseInterface
     {

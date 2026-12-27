@@ -94,6 +94,37 @@ befüllt. Nach Auswahl einer neuen Form muss der Datensatz einmal gespeichert
 werden, damit die Dropdowns aktualisiert erscheinen (TYPO3-Standardverhalten:
 *"Refresh required"*-Dialog).
 
+## Registrierung ohne Double-Opt-In
+
+Im Plugin unter *Plugin Options* den Schalter **Double-Opt-In** ausschalten
+(`settings.doubleOptIn = 0`, Standard ist an). Dann gilt:
+
+* Das Absenden legt den `fe_users`-Datensatz sofort an (Finisher
+  `RegisterFeUser`): Passwortfelder werden gehasht, Ordner, Benutzergruppen und
+  Benutzername kommen aus den Plugin-Einstellungen, nie aus dem Formular.
+* Kein Confirmation-Request, keine Bestätigungs-Mail. Die Einstellungen des
+  Reiters *Confirmation E-Mail* und `confirmationRequestPid` werden nicht
+  gebraucht.
+* Alle Formularseiten werden gezeigt; ein `EmailConfirmation`-Trenner in der
+  YAML wird übersprungen, die Spam-Validatoren auf Formularebene bleiben.
+* Das Benutzernamen-Feld bekommt den Validator `FeUser`: Gibt es zu der Adresse
+  schon ein Konto, meldet das Formular das (Fehlercode `1591107223`, Text per
+  `validationErrorMessages` am Feld anpassbar). Das vorhandene Konto bleibt
+  unberührt.
+* **Direkt anmelden** (`settings.loginAfterRegistration`, Standard an): Der
+  neue Benutzer ist danach eingeloggt, außer das Konto wartet auf Freigabe
+  (`feUserMustConfirmed`). TYPO3 bietet dafür keine öffentliche API;
+  `FrontendLoginService` geht dieselben Schritte wie ein Formular-Login und
+  setzt die geschützten Eigenschaften per Reflection. Schlägt das nach einem
+  Core-Update fehl, steht es im Log, und der Benutzer meldet sich selbst an.
+* Weiter geht es zur Seite `settings.forward`, ohne sie zur Erfolgsmeldung.
+* `AfterRegistrationCompletionEvent` wird wie auf dem Double-Opt-In-Weg
+  ausgelöst.
+
+Labels, Buttontexte und Element-Eigenschaften dürfen `LLL:`-Referenzen sein;
+sie werden in der Sprache der Seite aufgelöst, so dient eine Formular-YAML
+allen Sprachen.
+
 ## URL-Beautification per Route Enhancer
 
 Damit der Bestätigungslink in der Form

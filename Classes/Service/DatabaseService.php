@@ -43,8 +43,14 @@ class DatabaseService implements LoggerAwareInterface
         'felogin_forgotHash',
     ];
 
-    public function createFeUser(array $values, array $settings): array
+    /**
+     * @param bool|null $created set to true when a new row was inserted, false when an account with this username
+     *                           already existed and is returned unchanged. A caller that logs the visitor in must
+     *                           only do so for a row it created.
+     */
+    public function createFeUser(array $values, array $settings, ?bool &$created = null): array
     {
+        $created = false;
 
         $queryBuilder = GeneralUtility::makeInstance(ConnectionPool::class)->getQueryBuilderForTable(
             'fe_users'
@@ -129,6 +135,7 @@ class DatabaseService implements LoggerAwareInterface
             ->executeStatement();
 
         $dbValues['uid'] = $connection->lastInsertId();
+        $created = true;
 
         return $dbValues;
     }

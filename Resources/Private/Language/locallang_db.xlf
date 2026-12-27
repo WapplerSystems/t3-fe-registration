@@ -130,6 +130,15 @@
             <trans-unit id="tx_feregistration_domain_model_sender.email">
                 <source>Email</source>
             </trans-unit>
+            <trans-unit id="flexform.doubleOptIn">
+                <source>Double opt-in: the account is created after the e-mail address was confirmed</source>
+            </trans-unit>
+            <trans-unit id="flexform.doubleOptIn.description">
+                <source>Off: the account is created on submit. The form then tells a visitor when an account with this address already exists.</source>
+            </trans-unit>
+            <trans-unit id="flexform.loginAfterRegistration">
+                <source>Log the new user in right away (not while the account waits for approval)</source>
+            </trans-unit>
         </body>
     </file>
 </xliff>

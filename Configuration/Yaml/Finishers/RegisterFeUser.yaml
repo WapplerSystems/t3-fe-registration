@@ -1,0 +1,11 @@
+prototypes:
+  standard:
+    finishersDefinition:
+      RegisterFeUser:
+        implementationClassName: WapplerSystems\FeRegistration\Domain\Finishers\RegisterFeUserFinisher
+        options:
+        formEditor:
+          iconIdentifier: form-finisher
+          label: 'Register without double opt-in'
+        FormEngine:
+          label: 'Register without double opt-in finisher'

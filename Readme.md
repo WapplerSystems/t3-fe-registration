@@ -2,6 +2,10 @@
 
 Flexible und erweiterbare Lösung für die Frontend-Benutzerregistrierung in TYPO3 14, basierend auf dem TYPO3 Form Framework mit DSGVO-konformem Double-Opt-In-Verfahren.
 
+## Demo
+
+Live-Demo im TYPO3-v14-Playground: <https://v14.typo3-playground.wappler.systems/fe-registration>
+
 ## Features
 
 ### Form Framework Integration
